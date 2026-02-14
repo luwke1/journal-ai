@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { streamChat } from '../api/ollama';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -9,39 +9,12 @@ import '../index.css';
 const ChatWidget = () => {
     const [open, setOpen] = useState(false);
     const [full, setFull] = useState(false);
-    const [width, setWidth] = useState(450); // Default full width
     const [messages, setMessages] = useState([
         { id: 1, role: 'assistant', text: "Hi — I'm your local AI assistant. How can I help today?" }
     ]);
     const [input, setInput] = useState('');
     
     const messagesRef = useRef(null);
-    const isResizing = useRef(false);
-
-    // Resize Logic
-    const startResizing = useCallback((e) => {
-        isResizing.current = true;
-        document.addEventListener('mousemove', handleMouseMove);
-        document.addEventListener('mouseup', stopResizing);
-        document.body.style.cursor = 'ew-resize'; // Show resize cursor globally
-    }, []);
-
-    const stopResizing = useCallback(() => {
-        isResizing.current = false;
-        document.removeEventListener('mousemove', handleMouseMove);
-        document.removeEventListener('mouseup', stopResizing);
-        document.body.style.cursor = 'default';
-    }, []);
-
-    const handleMouseMove = useCallback((e) => {
-        if (!isResizing.current) return;
-        // Since the chat is anchored to the right, we calculate width 
-        // by subtracting the mouse X position from the total window width
-        const newWidth = window.innerWidth - e.clientX;
-        if (newWidth > 320 && newWidth < window.innerWidth * 0.8) {
-            setWidth(newWidth);
-        }
-    }, []);
 
     useEffect(() => {
         if (messagesRef.current) {
@@ -84,13 +57,7 @@ const ChatWidget = () => {
 
     return (
         <>
-            <div 
-                className={`chat-overlay ${open ? 'open' : ''} ${full ? 'full' : ''}`}
-                style={full ? { width: `${width}px` } : {}}
-            >
-                {/* Resize Handle - only visible in full mode */}
-                {full && <div className="resize-handle" onMouseDown={startResizing} />}
-
+            <div className={`chat-overlay ${open ? 'open' : ''} ${full ? 'full' : ''}`}>
                 <div className="chat-window">
                     <div className="chat-header">
                         <div className="chat-title">Journal AI</div>
@@ -146,7 +113,6 @@ const ChatWidget = () => {
             <button
                 className={`chat-fab ${open ? 'hidden' : ''}`}
                 onClick={toggleOpen}
-                style={{ display: open ? 'none' : 'flex' }} 
             >
                 🤖
             </button>

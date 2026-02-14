@@ -8,7 +8,7 @@
 html, body, #root {
   height: 100%;
   width: 100%;
-  overflow: hidden; /* Prevents the main window from scrolling, only the chat should */
+  overflow: hidden; 
 }
 
 body {
@@ -38,6 +38,9 @@ body {
   font-size: 24px;
   cursor: pointer;
   z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   transition: transform 0.2s ease;
 }
 .chat-fab:hover { transform: scale(1.05); }
@@ -53,42 +56,24 @@ body {
   max-height: 80vh;
   z-index: 1000;
   display: none;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .chat-overlay.open { display: flex; }
+
+/* In full mode, it expands to a fixed wider width or covers the side */
 .chat-overlay.full {
-  right: 0; 
-  bottom: 0;
-  height: 100vh;
+  right: 20px; 
+  bottom: 20px;
+  width: 600px;
+  height: calc(100vh - 40px);
   max-height: none;
-  transition: width 0.05s linear, opacity 0.2s ease;
-}
-
-/* The Resize Handle */
-.resize-handle {
-  position: absolute;
-  left: -5px; /* Sits slightly outside the window */
-  top: 0;
-  bottom: 0;
-  width: 10px;
-  cursor: ew-resize;
-  z-index: 1001;
-  background: transparent;
-  transition: background 0.2s;
-}
-
-.resize-handle:hover {
-  background: rgba(99, 102, 241, 0.1); /* Subtle highlight when hovering over the edge */
-}
-
-/* Ensure images and code blocks inside don't break the layout when squished */
-.chat-message-text img {
-  max-width: 100%;
 }
 
 .chat-window {
   display: flex;
   flex-direction: column;
   height: 100%;
+  width: 100%;
   background: #fff;
   border-radius: 16px;
   box-shadow: 0 10px 25px rgba(0,0,0,0.1);
@@ -124,7 +109,6 @@ body {
 .chat-message.user { align-self: flex-end; }
 .chat-message.assistant { align-self: flex-start; }
 
-/* --- THE CHAT BUBBLE (The Markdown Container) --- */
 .chat-message-text {
   padding: 12px 16px;
   border-radius: 18px;
@@ -145,48 +129,10 @@ body {
   border-bottom-left-radius: 4px;
 }
 
-/* --- Markdown Elements Styling --- */
+/* Markdown Styling */
 .chat-message-text p { margin-bottom: 8px; }
 .chat-message-text p:last-child { margin-bottom: 0; }
-
-.chat-message-text ul, .chat-message-text ol {
-  margin: 8px 0 8px 20px;
-}
-
-.chat-message-text li { margin-bottom: 4px; }
-
-/* Code Blocks & Syntax Highlighting */
-.chat-message-text pre {
-  margin: 12px 0;
-  border-radius: 8px !important;
-  background: #1a1a1a !important;
-  font-size: 0.85rem !important;
-}
-
-.chat-message-text code {
-  font-family: 'Fira Code', 'Courier New', monospace;
-  background: rgba(0,0,0,0.05);
-  padding: 2px 4px;
-  border-radius: 4px;
-}
-
-.user .chat-message-text code {
-  background: rgba(255,255,255,0.2);
-  color: white;
-}
-
-/* Tables */
-.chat-message-text table {
-  border-collapse: collapse;
-  width: 100%;
-  margin: 10px 0;
-  font-size: 0.85rem;
-}
-.chat-message-text th, .chat-message-text td {
-  border: 1px solid #e2e8f0;
-  padding: 8px;
-  text-align: left;
-}
+.chat-message-text pre { margin: 12px 0; border-radius: 8px !important; }
 
 /* --- Input Area --- */
 .chat-input {
@@ -203,9 +149,7 @@ body {
   border-radius: 24px;
   border: 1px solid #e2e8f0;
   outline: none;
-  transition: border-color 0.2s;
 }
-.chat-input input:focus { border-color: #6366f1; }
 
 .send-btn {
   background: #6366f1;
@@ -215,6 +159,4 @@ body {
   border-radius: 24px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s;
 }
-.send-btn:hover { background: #4f46e5; }
