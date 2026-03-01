@@ -1,0 +1,115 @@
+/* --- Page Layout --- */
+.editor-page {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #f1f5f9;
+  overflow: hidden;
+}
+
+/* --- Header Enhancements --- */
+.editor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 2rem;
+  background-color: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  z-index: 30;
+}
+
+.header-info {
+  text-align: center;
+}
+
+.header-info h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.editor-date {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* --- Improved Buttons --- */
+.back-btn, .save-btn {
+  padding: 0.5rem 1.25rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 0.85rem;
+  transition: all 0.2s ease;
+  border: 1px solid transparent;
+}
+
+.back-btn {
+  background-color: transparent;
+  color: #64748b;
+  border-color: #e2e8f0;
+}
+
+.back-btn:hover {
+  background-color: #f8fafc;
+  color: #0f172a;
+  border-color: #cbd5e0;
+}
+
+.save-btn {
+  background-color: #0f172a;
+  color: #ffffff;
+}
+
+.save-btn:hover {
+  background-color: #334155;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+}
+
+/* --- The Container & Paper --- */
+.editor-container {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  padding: 2rem;
+  overflow-y: auto;
+}
+
+/* This is the "Journal Page" */
+.ProseMirror {
+  background-color: #ffffff;
+  width: 850px;
+  min-height: 100%;
+  padding: 5rem 6rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 2px;
+  outline: none;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  box-sizing: border-box;
+  
+  /* Text Wrapping & Flow */
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  white-space: pre-wrap;
+
+  /* Typography */
+  font-family: 'Inter', sans-serif;
+  font-size: 1.15rem;
+  line-height: 1.8;
+  color: #334155;
+}
+
+.ProseMirror-focused {
+  border-color: #94a3b8;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+}
+
+.ProseMirror p { margin-bottom: 1.25rem; }
+.ProseMirror h1 { font-size: 2rem; margin-top: 2rem; margin-bottom: 1rem; color: #0f172a; }
+
+/* Scrollbar customization for the journal container */
+.editor-container::-webkit-scrollbar { width: 8px; }
+.editor-container::-webkit-scrollbar-thumb { background: #cbd5e0; border-radius: 4px; }

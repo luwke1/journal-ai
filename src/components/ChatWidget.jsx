@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { streamChat } from '../api/ollama';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
@@ -10,10 +9,10 @@ const ChatWidget = () => {
     const [open, setOpen] = useState(false);
     const [full, setFull] = useState(false);
     const [messages, setMessages] = useState([
-        { id: 1, role: 'assistant', text: "Hi — I'm your local AI assistant. How can I help today?" }
+        { id: 1, role: 'assistant', text: "Hi, what do you feel like talking about?" }
     ]);
     const [input, setInput] = useState('');
-    
+
     const messagesRef = useRef(null);
 
     useEffect(() => {
@@ -39,20 +38,21 @@ const ChatWidget = () => {
         setMessages(prev => [...prev, { id: assistantId, role: 'assistant', text: '' }]);
 
         const history = [
-            {
-                role: 'system',
-                content: 'You are an emotional assistant. Respond with empathy and understanding, but be honest and critical.'
-            },
+            { role: 'system', content: '...' }, // Minimal system prompt (Main process will override it)
             ...updatedMessages.map(m => ({ role: m.role, content: m.text }))
         ];
 
         let accumulatedText = "";
-        await streamChat(history, (chunk) => {
+        // Listen for chunks
+        window.electronAPI.onChatChunk((chunk) => {
             accumulatedText += chunk;
             setMessages(prev => prev.map(msg =>
                 msg.id === assistantId ? { ...msg, text: accumulatedText } : msg
             ));
         });
+
+        // Start the stream
+        window.electronAPI.startChatStream(history);
     };
 
     return (
@@ -114,7 +114,7 @@ const ChatWidget = () => {
                 className={`chat-fab ${open ? 'hidden' : ''}`}
                 onClick={toggleOpen}
             >
-                🤖
+                💬
             </button>
         </>
     );

@@ -3,22 +3,44 @@ import { createRoot } from 'react-dom/client'
 import './index.css';
 import { Group, Panel } from 'react-resizable-panels';
 import ChatWidget from './components/ChatWidget';
+import JournalView from './pages/Journals';
+import Sidebar from './components/Sidebar';
+import EditorPage from './pages/Editor';
 
 const App = () => {
+  const [activeView, setActiveView] = useState('journal');
+  const [selectedJournal, setSelectedJournal] = useState(null);
+
+  const renderContent = () => {
+    // If a journal is selected, show the editor regardless of sidebar
+    if (selectedJournal) {
+      return (
+        <EditorPage
+          fileName={selectedJournal}
+          onBack={() => setSelectedJournal(null)}
+        />
+      );
+    }
+
+    switch (activeView) {
+      case 'journal':
+        return <JournalView onOpenJournal={(file) => setSelectedJournal(file)} />;
+      default:
+        return <JournalView onOpenJournal={(file) => setSelectedJournal(file)} />;
+    }
+  };
+
   return (
     <>
       <div className='main-frame'>
         <Group>
           <Panel minSize={150} maxSize={250}>
-
-            <div className='sidebar' style={{ backgroundColor: "#212121", width: "100%", height: "100%" }}>
-
-            </div>
+            <Sidebar activeView={activeView} setActiveView={setActiveView} />
           </Panel>
+
           <Panel>
-            <main style={{ padding: 24 }}>
-              <h1>Journal AI — Prototype</h1>
-              <p>Workspace placeholder. The chat widget is attached to the page.</p>
+            <main style={{ margin: 24, height: '100%', overflowY: 'auto' }}>
+              {renderContent()}
             </main>
           </Panel>
         </Group>

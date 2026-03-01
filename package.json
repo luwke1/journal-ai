@@ -30,20 +30,21 @@
     "vite": "^5.4.21"
   },
   "dependencies": {
+    "@lancedb/lancedb": "^0.19.1",
     "@langchain/community": "^0.3.0",
     "@langchain/core": "^0.3.0",
-    "@qdrant/js-client-rest": "^1.16.2",
-    "axios": "^1.7.7",
+    "@tiptap/pm": "^3.20.0",
+    "@tiptap/react": "^3.20.0",
+    "@tiptap/starter-kit": "^3.20.0",
     "electron-squirrel-startup": "^1.0.1",
+    "gray-matter": "^4.0.3",
     "langchain": "^0.3.0",
     "ollama": "^0.6.3",
-    "qdrant-client": "^0.0.1",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-markdown": "^10.1.0",
     "react-resizable-panels": "^4.6.3",
     "react-syntax-highlighter": "^16.1.0",
-    "redis": "^5.10.0",
     "remark-gfm": "^4.0.1",
     "uuid": "^10.0.0"
   }
