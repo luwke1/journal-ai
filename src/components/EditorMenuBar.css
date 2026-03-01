@@ -1,0 +1,57 @@
+.editor-menu-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  background-color: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.menu-group {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.menu-divider {
+  width: 1px;
+  height: 1.5rem;
+  background-color: #e2e8f0;
+  margin: 0 0.5rem;
+}
+
+.editor-menu-bar button {
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: #4a5568;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 500;
+  padding: 0.4rem 0.6rem;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+}
+
+.editor-menu-bar button:hover {
+  background-color: #f1f5f9;
+  color: #1a202c;
+}
+
+.editor-menu-bar button.is-active {
+  background-color: #212121;
+  color: #ffffff;
+}
+
+/* Specific styling for the H1/H2 buttons to make them look distinct */
+.editor-menu-bar button[title^="H"] {
+  font-family: sans-serif;
+  font-weight: 700;
+}
