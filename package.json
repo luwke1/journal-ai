@@ -2,7 +2,7 @@
   "name": "journal-ai",
   "productName": "journal-ai",
   "version": "1.0.0",
-  "description": "My Electron application description",
+  "description": "Private, local-first journaling app with a RAG chat assistant (Electron, React, LanceDB, Ollama)",
   "main": ".vite/build/main.js",
   "private": true,
   "scripts": {
@@ -10,7 +10,8 @@
     "package": "electron-forge package",
     "make": "electron-forge make",
     "publish": "electron-forge publish",
-    "lint": "echo \"No linting configured\""
+    "lint": "echo \"No linting configured\"",
+    "test": "node --test \"src/**/*.test.js\""
   },
   "keywords": [],
   "author": "lfloc",
@@ -31,14 +32,11 @@
   },
   "dependencies": {
     "@lancedb/lancedb": "^0.19.1",
-    "@langchain/community": "^0.3.0",
-    "@langchain/core": "^0.3.0",
     "@tiptap/pm": "^3.20.0",
     "@tiptap/react": "^3.20.0",
     "@tiptap/starter-kit": "^3.20.0",
     "electron-squirrel-startup": "^1.0.1",
     "gray-matter": "^4.0.3",
-    "langchain": "^0.3.0",
     "ollama": "^0.6.3",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
@@ -46,6 +44,6 @@
     "react-resizable-panels": "^4.6.3",
     "react-syntax-highlighter": "^16.1.0",
     "remark-gfm": "^4.0.1",
-    "uuid": "^10.0.0"
+    "striptags": "^3.2.0"
   }
 }

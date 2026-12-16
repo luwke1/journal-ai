@@ -37,7 +37,7 @@
 }
 
 /* --- Improved Buttons --- */
-.back-btn, .save-btn {
+.back-btn, .save-btn, .delete-btn {
   padding: 0.5rem 1.25rem;
   border-radius: 6px;
   cursor: pointer;
@@ -113,3 +113,22 @@
 /* Scrollbar customization for the journal container */
 .editor-container::-webkit-scrollbar { width: 8px; }
 .editor-container::-webkit-scrollbar-thumb { background: #cbd5e0; border-radius: 4px; }
+.editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.save-status { font-size: 0.8rem; color: #94a3b8; margin-right: 0.25rem; }
+.save-status.dirty { color: #b45309; }
+.save-status.error { color: #b91c1c; }
+
+.save-btn:disabled { opacity: 0.6; cursor: default; }
+
+.delete-btn {
+  background-color: transparent;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.delete-btn:hover { background-color: #fef2f2; }
