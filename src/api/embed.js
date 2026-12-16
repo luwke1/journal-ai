@@ -1,122 +1,232 @@
-// src/api/embed.js
-import fs from 'fs';
+// Vector index over the journal folder, stored in LanceDB under userData.
+//
+// Each journal is split into chunks and each chunk is a row. Rows carry the
+// file's mtime so startup can skip anything that hasn't changed, and all chunks
+// for a journal are replaced together when it's re-saved.
+
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import matter from 'gray-matter';
-import * as lancedb from "@lancedb/lancedb";
+import striptags from 'striptags';
+import * as lancedb from '@lancedb/lancedb';
 import { app } from 'electron';
-import path from 'path';
-import { Ollama } from 'ollama';
+import { ollama, EMBEDDING_MODEL } from './config.js';
+import { chunkText } from './chunker.js';
 
-const ollama = new Ollama({ host: 'http://127.0.0.1:11434' });
-
-const EMBEDDING_MODEL = "qwen3-embedding:4b";
-const TABLE_NAME = 'journals';
 const DB_PATH = path.join(app.getPath('userData'), 'database', 'lancedb');
+const TABLE_NAME = 'journal_chunks';
 
-async function getEmbedding(text) {
-    const response = await ollama.embeddings({
-        model: EMBEDDING_MODEL,
-        prompt: text,
+// Cosine distance, so 0 = identical and 1 = unrelated. On a handful of test
+// entries with qwen3-embedding, genuinely related passages landed around
+// 0.39-0.58 and off-topic queries ("capital of france") at 0.70+, so 0.65
+// keeps the noise out. Worth re-checking if the embedding model changes.
+const MAX_DISTANCE = 0.65;
+
+// qwen3-embedding is instruction-aware: queries get a task prefix, documents
+// are embedded as-is. Skipping this noticeably hurts retrieval.
+const QUERY_INSTRUCTION =
+    'Instruct: Given something the user said in a conversation, retrieve passages from their personal journal that are relevant to it\nQuery: ';
+
+let dbPromise = null;
+let tablePromise = null;
+
+function getDb() {
+    dbPromise ??= lancedb.connect(DB_PATH);
+    return dbPromise;
+}
+
+async function openTable() {
+    const db = await getDb();
+    if (!(await db.tableNames()).includes(TABLE_NAME)) return null;
+    tablePromise ??= db.openTable(TABLE_NAME);
+    return tablePromise;
+}
+
+// LanceDB filters are SQL strings, so quote values properly. Filenames come
+// from the user and can easily contain an apostrophe.
+const sqlString = (value) => `'${String(value).replace(/'/g, "''")}'`;
+
+// Writes go through one queue. Startup sync and a save from the editor can
+// otherwise race on the same journal and leave duplicate chunks behind.
+let writeQueue = Promise.resolve();
+function enqueue(task) {
+    const run = writeQueue.then(task, task);
+    writeQueue = run.catch(() => {});
+    return run;
+}
+
+async function embed(inputs) {
+    const res = await ollama.embed({ model: EMBEDDING_MODEL, input: inputs });
+    return res.embeddings;
+}
+
+function journalIdFor(filePath) {
+    return path.basename(filePath, path.extname(filePath));
+}
+
+// The editor saves HTML. Turn block-level tags into blank lines before
+// stripping, otherwise every paragraph runs together and the chunker can't
+// find any boundaries.
+function htmlToText(html) {
+    const withBreaks = html
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/(p|h[1-6]|li|blockquote|pre)>/gi, '\n\n');
+    return striptags(withBreaks)
+        .replace(/&nbsp;/g, ' ')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+}
+
+function toIsoDate(value) {
+    const d = value ? new Date(value) : null;
+    return d && !Number.isNaN(d.getTime()) ? d.toISOString() : '';
+}
+
+async function isUpToDate(table, journalId, mtime) {
+    if (!table) return false;
+    const rows = await table
+        .query()
+        .where(`journal_id = ${sqlString(journalId)}`)
+        .select(['last_modified'])
+        .limit(1)
+        .toArray();
+    return rows.length > 0 && Number(rows[0].last_modified) === mtime;
+}
+
+async function indexFile(filePath, { force = false } = {}) {
+    const journalId = journalIdFor(filePath);
+    const mtime = Math.floor((await fs.stat(filePath)).mtimeMs);
+    let table = await openTable();
+
+    if (!force && (await isUpToDate(table, journalId, mtime))) {
+        return { journalId, skipped: true };
+    }
+
+    const { data: meta, content } = matter(await fs.readFile(filePath, 'utf8'));
+    const title = meta.title || journalId;
+    const chunks = chunkText(htmlToText(content));
+
+    // Embed before touching the table, so if Ollama is down the old chunks
+    // stay searchable instead of the entry vanishing from the index.
+    // The title is part of the embedded text (not the stored text) so a search
+    // for "my trip to Lisbon" can still match an entry titled that.
+    const vectors = chunks.length ? await embed(chunks.map(c => `${title}\n\n${c}`)) : [];
+
+    const rows = chunks.map((text, i) => ({
+        id: `${journalId}#${i}`,
+        journal_id: journalId,
+        chunk_index: i,
+        vector: vectors[i],
+        text,
+        title,
+        type: meta.type || 'journal',
+        date: toIsoDate(meta.date),
+        last_modified: mtime,
+    }));
+
+    if (table) {
+        await table.delete(`journal_id = ${sqlString(journalId)}`);
+        if (rows.length) await table.add(rows);
+    } else if (rows.length) {
+        const db = await getDb();
+        tablePromise = db.createTable(TABLE_NAME, rows).catch((err) => {
+            tablePromise = null;
+            throw err;
+        });
+        await tablePromise;
+    }
+
+    return { journalId, chunks: rows.length };
+}
+
+export function indexJournal(filePath, opts) {
+    return enqueue(() => indexFile(filePath, opts));
+}
+
+export function removeJournal(fileName) {
+    return enqueue(async () => {
+        const table = await openTable();
+        if (table) await table.delete(`journal_id = ${sqlString(journalIdFor(fileName))}`);
     });
-    return response.embedding;
-}
-
-async function connectDB() {
-    return await lancedb.connect(DB_PATH);
 }
 
 /**
- * Ingest a single journal file with Change Detection
+ * Bring the index in line with the journals folder: embed new or edited files
+ * and drop rows for files that no longer exist. Safe to run on every launch,
+ * since unchanged files are skipped.
  */
-async function ingestJournals(filePath) {
-    try {
-        const lastModified = Math.floor(fs.statSync(filePath).mtimeMs);
-        const filename = path.basename(filePath).split('.')[0];
+export async function syncJournals(dir, { onProgress } = {}) {
+    await dropLegacyTable();
 
-        const db = await connectDB();
-        const tableNames = await db.tableNames();
-        let table;
+    const files = (await fs.readdir(dir)).filter(f => f.endsWith('.md'));
+    const stats = { indexed: 0, skipped: 0, removed: 0, failed: [] };
 
-        // 1. Check if we can skip processing entirely
-        if (tableNames.includes(TABLE_NAME)) {
-            table = await db.openTable(TABLE_NAME);
-            
-            // Query to see if this exact version already exists
-            const existing = await table
-                .query()
-                .where(`id = '${filename}'`)
-                .select(["lastModified"])
-                .limit(1)
-                .toArray();
-            
-            if (existing.length > 0 && existing[0].lastModified === lastModified) {
-                console.log(`[LanceDB] Skipping ${filename}: No changes detected.`);
-                return true;
-            }
+    for (const [i, file] of files.entries()) {
+        try {
+            const result = await indexJournal(path.join(dir, file));
+            result.skipped ? stats.skipped++ : stats.indexed++;
+        } catch (err) {
+            stats.failed.push({ file, error: err.message });
         }
+        onProgress?.({ done: i + 1, total: files.length });
+    }
 
-        // 2. If we reach here, file is new or changed. Process it.
-        const fileContent = fs.readFileSync(filePath, 'utf-8');
-        const { data: metadata, content } = matter(fileContent);
-        const embedding = await getEmbedding(content);
-
-        const record = {
-            id: filename, // Using filename as primary key
-            vector: embedding,
-            text: content,
-            title: metadata.title || 'Untitled',
-            type: metadata.type || 'journal',
-            date: metadata.date ? new Date(metadata.date).toISOString() : new Date().toISOString(),
-            filePath: filePath,
-            lastModified: lastModified // Store this for future checks
-        };
-
-        if (!table) {
-            // First time creation
-            await db.createTable(TABLE_NAME, [record]);
-            console.log(`[LanceDB] Created table and ingested: ${filename}`);
-        } else {
-            // 3. Use Merge (Upsert) logic
-            // This updates the row if the ID exists, or inserts if it doesn't
-            await table.mergeInsert("id")
-                .whenMatchedUpdateAll()
-                .whenNotMatchedInsertAll()
-                .execute([record]);
-
-            console.log(`[LanceDB] Updated/Inserted: ${filename}`);
+    await enqueue(async () => {
+        const table = await openTable();
+        if (!table) return;
+        const known = new Set(files.map(journalIdFor));
+        const rows = await table.query().select(['journal_id']).toArray();
+        const stale = [...new Set(rows.map(r => r.journal_id))].filter(id => !known.has(id));
+        if (stale.length) {
+            await table.delete(`journal_id IN (${stale.map(sqlString).join(', ')})`);
+            stats.removed = stale.length;
         }
+    });
 
-        return true;
-    } catch (error) {
-        console.error('Error ingesting journal:', error);
-        return false;
+    return stats;
+}
+
+// Older builds stored one row per journal in a table called `journals`.
+// The chunked table replaces it, so just clear it out.
+async function dropLegacyTable() {
+    const db = await getDb();
+    if ((await db.tableNames()).includes('journals')) {
+        await db.dropTable('journals');
     }
 }
 
 /**
- * Search the database for relevant context
+ * Semantic search over journal chunks. Pulls a wider candidate set than we
+ * need, drops anything past the distance cutoff, then caps how many chunks a
+ * single journal can contribute so one long entry can't crowd out the rest.
  */
-async function searchJournals(queryText, limit = 3) {
-    try {
-        const db = await connectDB();
-        const tableNames = await db.tableNames();
+export async function searchJournals(query, { limit = 5, perJournal = 2 } = {}) {
+    const table = await openTable();
+    if (!table || !query.trim()) return [];
 
-        if (!tableNames.includes(TABLE_NAME)) {
-            console.warn('Journals table does not exist. Skipping search.');
-            return [];
-        }
+    const [vector] = await embed([QUERY_INSTRUCTION + query]);
 
-        const table = await db.openTable(TABLE_NAME);
-        const queryVector = await getEmbedding(queryText);
+    const candidates = await table
+        .vectorSearch(vector)
+        .distanceType('cosine')
+        .select(['journal_id', 'chunk_index', 'text', 'title', 'type', 'date'])
+        .limit(limit * 4)
+        .toArray();
 
-        const results = await table.vectorSearch(queryVector)
-            .limit(limit)
-            .toArray();
+    const perJournalCount = new Map();
+    const results = [];
 
-        return results;
-    } catch (error) {
-        console.error('Error searching journals:', error);
-        return [];
+    for (const row of candidates) {
+        if (row._distance > MAX_DISTANCE) break; // sorted, so nothing after this is closer
+        const count = perJournalCount.get(row.journal_id) ?? 0;
+        if (count >= perJournal) continue;
+        perJournalCount.set(row.journal_id, count + 1);
+        results.push({ ...row, score: 1 - row._distance });
+        if (results.length === limit) break;
     }
-}
 
-export { ingestJournals, searchJournals };
+    return results;
+}

@@ -1,26 +1,40 @@
-// src/preload.js
 const { contextBridge, ipcRenderer } = require('electron');
 
+// Subscribe to a channel and get back an unsubscribe function, which is what
+// React effects want for cleanup.
+function subscribe(channel, callback) {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on(channel, listener);
+    return () => ipcRenderer.removeListener(channel, listener);
+}
+
+// Handlers in main return { ok, data } / { ok, error }; turn that back into a
+// normal resolve/reject on this side.
+async function invoke(channel, ...args) {
+    const res = await ipcRenderer.invoke(channel, ...args);
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+}
+
 contextBridge.exposeInMainWorld('electronAPI', {
-  // 1. Send the history to the Main process to start the stream
-  startChatStream: (history) => ipcRenderer.send('chat-stream-start', history),
+    journals: {
+        list: () => invoke('journals:list'),
+        read: (fileName) => invoke('journals:read', fileName),
+        create: (payload) => invoke('journals:create', payload),
+        update: (payload) => invoke('journals:update', payload),
+        remove: (fileName) => invoke('journals:delete', fileName),
+    },
 
-  // 2. Listen for chunks of text coming back
-  onChatChunk: (callback) => {
-    // We wrap the callback so we can strip the 'event' object
-    const subscription = (_event, chunk) => callback(chunk);
-    ipcRenderer.on('chat-stream-data', subscription);
+    chat: {
+        start: (requestId, messages) => ipcRenderer.send('chat:start', { requestId, messages }),
+        cancel: (requestId) => ipcRenderer.send('chat:cancel', requestId),
+        onToken: (cb) => subscribe('chat:token', cb),
+        onSources: (cb) => subscribe('chat:sources', cb),
+        onError: (cb) => subscribe('chat:error', cb),
+        onEnd: (cb) => subscribe('chat:end', cb),
+    },
 
-    // Return a cleanup function to remove this specific listener
-    return () => ipcRenderer.removeListener('chat-stream-data', subscription);
-  },
-
-  // 3. Optional: Listen for when the stream is completely finished
-  onChatEnd: (callback) => {
-    ipcRenderer.once('chat-stream-end', (_event) => callback());
-  },
-  getJournals: () => ipcRenderer.invoke('get-journals'),
-  createJournal: (payload) => ipcRenderer.invoke('create-journal', payload),
-  readJournal: (fileName) => ipcRenderer.invoke('read-journal', fileName),
-  updateJournal: (payload) => ipcRenderer.invoke('update-journal', payload),
+    index: {
+        onProgress: (cb) => subscribe('index:progress', cb),
+    },
 });
